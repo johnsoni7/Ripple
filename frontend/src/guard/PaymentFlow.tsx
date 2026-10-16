@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { checkUpiId, parseMoney } from '../lib/validate'
+import { useUI } from '../lib/store'
 import type { Guard } from './types'
 
 interface Props { guard: Guard }
@@ -29,7 +31,10 @@ const STEPS = [
 type StepId = typeof STEPS[number]['id']
 
 export function PaymentFlow({ guard }: Props) {
+  const openPayment = useUI((s) => s.openPayment)
   const [method, setMethod] = useState<'card' | 'upi'>('card')
+  const [amount, setAmount] = useState('12500')
+  const [upiId, setUpiId] = useState('')
   const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle')
   const [active, setActive] = useState(-1)
   const [completed, setCompleted] = useState<Set<StepId>>(new Set())
@@ -38,19 +43,27 @@ export function PaymentFlow({ guard }: Props) {
 
   const integrity = guard.finance.checks.length > 0
     ? Math.round((guard.finance.checks_passed / guard.finance.checks.length) * 100) : 100
+  const amountCheck = parseMoney(amount, { label: 'Payment amount' })
+  const amountPaise = amountCheck.ok ? amountCheck.value : 0
+  const upiError = method === 'upi' ? checkUpiId(upiId) : null
 
   const runStep = useCallback((idx: number) => {
-    if (idx >= STEPS.length) { setPhase('done'); setActive(-1); return }
+    if (idx >= STEPS.length) {
+      setPhase('done')
+      setActive(-1)
+      openPayment({ amountPaise })
+      return
+    }
     setActive(idx)
     const dur = [400, 500, 600, 300, 500, 700, 900, 400, 500, 300][idx]
     timerRef.current = setTimeout(() => {
       setCompleted(prev => { const n = new Set(prev); n.add(STEPS[idx].id); return n })
       timerRef.current = setTimeout(() => runStep(idx + 1), 100)
     }, dur)
-  }, [])
+  }, [amountPaise, openPayment])
 
   const start = () => {
-    if (phase === 'running') return
+    if (phase === 'running' || !amountCheck.ok || upiError) return
     setCompleted(new Set()); setPhase('running'); setActive(0); runStep(0)
   }
   const reset = () => {
@@ -70,8 +83,19 @@ export function PaymentFlow({ guard }: Props) {
         <div className="pgw-co">
           <div className="pgw-co-head">
             <span className="pgw-co-brand">Ripple<span className="pgw-co-hl">Pay</span></span>
-            <span className="pgw-co-amt mono">{'₹'}12,500</span>
+            <span className="pgw-co-amt mono">{'₹'}{amount || '0'}</span>
           </div>
+          <label className="pgw-co-lbl" htmlFor="gateway-amount">Amount in rupees</label>
+          <input
+            id="gateway-amount"
+            className="pgw-co-inp mono"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            disabled={phase === 'running'}
+            aria-invalid={amount !== '' && !amountCheck.ok}
+          />
+          {amount !== '' && !amountCheck.ok && <span className="pgw-co-error" role="alert">{amountCheck.error}</span>}
           <div className="pgw-co-tabs">
             <button className={`pgw-co-tab ${method === 'card' ? 'on' : ''}`} onClick={() => setMethod('card')}>Card</button>
             <button className={`pgw-co-tab ${method === 'upi' ? 'on' : ''}`} onClick={() => setMethod('upi')}>UPI</button>
@@ -87,14 +111,23 @@ export function PaymentFlow({ guard }: Props) {
             </div>
           ) : (
             <div className="pgw-co-fields">
-              <label className="pgw-co-lbl">UPI ID</label>
-              <input className="pgw-co-inp mono" placeholder="business@upi" />
+              <label className="pgw-co-lbl" htmlFor="gateway-upi-id">UPI ID</label>
+              <input
+                id="gateway-upi-id"
+                className="pgw-co-inp mono"
+                placeholder="business@upi"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                aria-invalid={upiId !== '' && !!upiError}
+                aria-describedby="gateway-upi-error"
+              />
+              {upiId !== '' && upiError && <span id="gateway-upi-error" className="pgw-co-error" role="alert">{upiError}</span>}
             </div>
           )}
-          <button className={`pgw-co-pay ${phase}`} onClick={phase === 'done' ? reset : start} disabled={phase === 'running'}>
-            {phase === 'idle' && `Pay ₹12,500`}
+          <button className={`pgw-co-pay ${phase}`} onClick={phase === 'done' ? reset : start} disabled={phase === 'running' || !amountCheck.ok || !!upiError}>
+            {phase === 'idle' && `Pay ₹${amount || '0'}`}
             {phase === 'running' && 'Processing…'}
-            {phase === 'done' && 'Run again'}
+            {phase === 'done' && 'Record another payment'}
           </button>
           <div className="pgw-co-foot mono">Secured by Ripple DMZ Gateway</div>
         </div>

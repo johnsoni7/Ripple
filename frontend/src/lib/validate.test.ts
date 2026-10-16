@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkEmail, checkGstin, checkUdyam, gstinCheckCharacter, parseMoney, parsePercentToBps, parseQuantity, parseWhole } from './validate'
+import { checkEmail, checkGstin, checkUdyam, checkUpiId, gstinCheckCharacter, parseMoney, parsePercentToBps, parseQuantity, parseWhole } from './validate'
 
 describe('parseMoney', () => {
   it('reads Indian grouping and rupee signs into exact paise', () => {
@@ -7,6 +7,18 @@ describe('parseMoney', () => {
     expect(parseMoney('₹ 12500.5')).toEqual({ ok: true, value: 1_250_050 })
     expect(parseMoney('0.99')).toEqual({ ok: true, value: 99 })
     expect(parseMoney('.5')).toEqual({ ok: true, value: 50 })
+  })
+
+  describe('checkUpiId', () => {
+    it('accepts valid payer addresses and trims whitespace', () => {
+      expect(checkUpiId(' business.name@upi ')).toBeNull()
+    })
+
+    it('rejects missing or malformed payer addresses', () => {
+      expect(checkUpiId('')).toBe('UPI ID is required.')
+      expect(checkUpiId('business-upi')).toBe('Enter a valid UPI ID, like business@upi.')
+      expect(checkUpiId('business @upi')).toBe('Enter a valid UPI ID, like business@upi.')
+    })
   })
   it('never drifts on classic float traps', () => {
     expect(parseMoney('1.15')).toEqual({ ok: true, value: 115 })

@@ -172,6 +172,7 @@ html[data-motion="reduce"] .f-path, .reduce-motion .f-path { animation: none; }
 .pgw-co-lbl { display: block; font-size: var(--t-micro); color: var(--text-2); font-weight: 520; margin-bottom: 3px; }
 .pgw-co-inp { display: block; width: 100%; padding: 9px 10px; border: 1px solid var(--rule-strong); border-radius: var(--r-2); background: var(--ground); color: var(--text); font-size: var(--t-small); outline: none; transition: border-color 0.2s; box-sizing: border-box; }
 .pgw-co-inp:focus { border-color: var(--haldi); }
+.pgw-co-error { display: block; margin: -6px 0 10px; color: var(--out); font-size: var(--t-micro); }
 .pgw-co-pair { display: flex; gap: 10px; }
 .pgw-co-pair > div { flex: 1; }
 .pgw-co-pay { width: 100%; padding: 11px; border: none; border-radius: var(--r-2); background: var(--haldi); color: var(--ground); font-size: var(--t-small); font-weight: 700; cursor: pointer; transition: all 0.2s; letter-spacing: 0.01em; }

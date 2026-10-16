@@ -24,6 +24,16 @@ export function parseMoney(text: string, opts: { label?: string; max?: number; m
   return { ok: true, value: paise }
 }
 
+/** UPI IDs use a payer address before an alphanumeric PSP handle. */
+export function checkUpiId(text: string): string | null {
+  const value = text.trim()
+  if (!value) return 'UPI ID is required.'
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,254}@[A-Za-z][A-Za-z0-9.-]{1,63}$/.test(value)) {
+    return 'Enter a valid UPI ID, like business@upi.'
+  }
+  return null
+}
+
 /** Whole numbers inside a range: days, day of month, safety days. */
 export function parseWhole(text: string, min: number, max: number, label: string): Parsed<number> {
   const cleaned = text.trim()
