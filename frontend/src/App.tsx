@@ -16,6 +16,7 @@ import { Privacy, Terms } from './pages/Legal'
 import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { Today } from './pages/Today'
+import { Landing } from './pages/Landing'
 
 const Engine = lazy(() => import('./pages/Engine'))
 const Orders = lazy(() => import('./pages/Orders'))
@@ -38,11 +39,12 @@ function applyPrefs(me: Me) {
 }
 
 const TITLES: Record<string, string> = {
-  '/login': 'Sign in', '/setup': 'Set up your business', '/privacy': 'Privacy', '/terms': 'Terms of use',
+  '/': 'See the cash gap before it reaches the next order', '/login': 'Sign in', '/setup': 'Set up your business', '/privacy': 'Privacy', '/terms': 'Terms of use',
   '/app/today': 'Today', '/app/engine': 'Engine', '/app/book': 'Book', '/app/khata': 'Khata', '/app/orders': 'Orders',
   '/app/inventory': 'Inventory', '/app/settings': 'Settings',
 }
 const DESCRIPTIONS: Record<string, string> = {
+  '/': 'Ripple shows small manufacturers when a late payment will reach the next order, before it does.',
   '/login': 'Sign in to Ripple, or open a private demo business, to see how one late payment travels through a small business.',
   '/privacy': 'What Ripple stores, where your text goes, and how long it is kept.',
   '/terms': 'The terms for using Ripple: demo data, forecasts are estimates, and no financial advice.',
@@ -112,7 +114,7 @@ export default function App() {
       <Route path="/terms" element={<><Terms /><CookieNotice /></>} />
       <Route path="/setup" element={<Suspense fallback={<Loading />}><Setup /></Suspense>} />
       <Route path="/app/*" element={<Protected />} />
-      <Route path="/" element={<Navigate to="/app/today" replace />} />
+      <Route path="/" element={<Landing />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
     </ErrorBoundary>

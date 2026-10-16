@@ -55,6 +55,7 @@ class InventoryFact(IntakeModel):
 class SupplierPurchaseFact(IntakeModel):
     source_reference: StrictStr | None = None
     supplier: StrictStr | None = None
+    upi_id: StrictStr | None = None
     materials: list[InventoryFact] = Field(default_factory=list)
     outstanding_payment: Money | None = None
     earliest_payment_date: date | None = None

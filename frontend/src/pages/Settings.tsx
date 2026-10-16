@@ -45,7 +45,7 @@ export default function Settings({ me }: { me: Me }) {
     } catch { /* the session may already be gone: leave either way */ }
     qc.clear()
     ui.setScenario(null)
-    navigate('/login')
+    navigate('/')
   }
 
   return (

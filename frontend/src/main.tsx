@@ -9,6 +9,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/screens.css'
 import './styles/guard.css'
+import './styles/landing.css'
 import './lib/i18n'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

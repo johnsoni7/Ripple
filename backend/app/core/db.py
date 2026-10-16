@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS party (
   city TEXT,
   description TEXT,
   phone TEXT,
+  upi_id TEXT,
   gstin TEXT,
   udyam_number TEXT,
   msme_category TEXT,
@@ -329,6 +330,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(sales_order)").fetchall()}
     if "stage_history_json" not in columns:
         conn.execute("ALTER TABLE sales_order ADD COLUMN stage_history_json TEXT NOT NULL DEFAULT '[]'")
+    party_columns = {row["name"] for row in conn.execute("PRAGMA table_info(party)").fetchall()}
+    if "upi_id" not in party_columns:
+        conn.execute("ALTER TABLE party ADD COLUMN upi_id TEXT")
 
 
 def get_conn() -> sqlite3.Connection:

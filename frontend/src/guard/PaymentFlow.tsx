@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { checkUpiId, parseMoney } from '../lib/validate'
+import { parseMoney } from '../lib/validate'
 import { useUI } from '../lib/store'
+import { useParties } from '../lib/queries'
 import type { Guard } from './types'
 
 interface Props { guard: Guard }
@@ -32,9 +33,11 @@ type StepId = typeof STEPS[number]['id']
 
 export function PaymentFlow({ guard }: Props) {
   const openPayment = useUI((s) => s.openPayment)
+  const suppliers = useParties('SUPPLIER')
   const [method, setMethod] = useState<'card' | 'upi'>('card')
   const [amount, setAmount] = useState('12500')
-  const [upiId, setUpiId] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [transactionRef, setTransactionRef] = useState('')
   const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle')
   const [active, setActive] = useState(-1)
   const [completed, setCompleted] = useState<Set<StepId>>(new Set())
@@ -45,13 +48,17 @@ export function PaymentFlow({ guard }: Props) {
     ? Math.round((guard.finance.checks_passed / guard.finance.checks.length) * 100) : 100
   const amountCheck = parseMoney(amount, { label: 'Payment amount' })
   const amountPaise = amountCheck.ok ? amountCheck.value : 0
-  const upiError = method === 'upi' ? checkUpiId(upiId) : null
+  const supplier = suppliers.data?.parties.find((party) => party.id === supplierId)
+  const supplierUpi = supplier
+    ? `${supplier.name.toLowerCase().split(/\s+/).slice(0, 2).join('').replace(/[^a-z0-9]/g, '')}@gpay`
+    : null
 
   const runStep = useCallback((idx: number) => {
     if (idx >= STEPS.length) {
       setPhase('done')
       setActive(-1)
-      openPayment({ amountPaise })
+      setTransactionRef(`RIPPLE${Date.now().toString(36).toUpperCase().slice(0, 8)}`)
+      openPayment({ partyId: supplierId, direction: 'OUT', amountPaise })
       return
     }
     setActive(idx)
@@ -60,10 +67,10 @@ export function PaymentFlow({ guard }: Props) {
       setCompleted(prev => { const n = new Set(prev); n.add(STEPS[idx].id); return n })
       timerRef.current = setTimeout(() => runStep(idx + 1), 100)
     }, dur)
-  }, [amountPaise, openPayment])
+  }, [amountPaise, openPayment, supplierId])
 
   const start = () => {
-    if (phase === 'running' || !amountCheck.ok || upiError) return
+    if (phase === 'running' || !amountCheck.ok || !supplier) return
     setCompleted(new Set()); setPhase('running'); setActive(0); runStep(0)
   }
   const reset = () => {
@@ -85,6 +92,18 @@ export function PaymentFlow({ guard }: Props) {
             <span className="pgw-co-brand">Ripple<span className="pgw-co-hl">Pay</span></span>
             <span className="pgw-co-amt mono">{'₹'}{amount || '0'}</span>
           </div>
+          <label className="pgw-co-lbl" htmlFor="gateway-supplier">Paying supplier</label>
+          <select
+            id="gateway-supplier"
+            className="pgw-co-inp"
+            value={supplierId}
+            onChange={(e) => setSupplierId(e.target.value)}
+            disabled={phase === 'running'}
+          >
+            <option value="">Choose a supplier</option>
+            {suppliers.data?.parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
+          </select>
+          {supplier && <div className="pgw-co-beneficiary"><span>UPI ID</span><span className="mono">{supplierUpi}</span></div>}
           <label className="pgw-co-lbl" htmlFor="gateway-amount">Amount in rupees</label>
           <input
             id="gateway-amount"
@@ -111,20 +130,11 @@ export function PaymentFlow({ guard }: Props) {
             </div>
           ) : (
             <div className="pgw-co-fields">
-              <label className="pgw-co-lbl" htmlFor="gateway-upi-id">UPI ID</label>
-              <input
-                id="gateway-upi-id"
-                className="pgw-co-inp mono"
-                placeholder="business@upi"
-                value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
-                aria-invalid={upiId !== '' && !!upiError}
-                aria-describedby="gateway-upi-error"
-              />
-              {upiId !== '' && upiError && <span id="gateway-upi-error" className="pgw-co-error" role="alert">{upiError}</span>}
+              <label className="pgw-co-lbl">Supplier UPI ID</label>
+              <div className="pgw-co-inp mono">{supplierUpi || 'Choose a supplier first'}</div>
             </div>
           )}
-          <button className={`pgw-co-pay ${phase}`} onClick={phase === 'done' ? reset : start} disabled={phase === 'running' || !amountCheck.ok || !!upiError}>
+          <button className={`pgw-co-pay ${phase}`} onClick={phase === 'done' ? reset : start} disabled={phase === 'running' || !amountCheck.ok || !supplier}>
             {phase === 'idle' && `Pay ₹${amount || '0'}`}
             {phase === 'running' && 'Processing…'}
             {phase === 'done' && 'Record another payment'}
@@ -215,13 +225,14 @@ export function PaymentFlow({ guard }: Props) {
       {/* Receipt */}
       {phase === 'done' && (
         <div className="pgw-receipt">
-          <div className="pgw-receipt-h">Transaction complete</div>
+          <div className="pgw-receipt-h">Payment ready to record</div>
           <table className="table dense pgw-receipt-tbl">
             <tbody>
-              <tr><td className="muted">Status</td><td className="money"><span style={{ color: 'var(--in)', fontWeight: 600 }}>SUCCESS</span></td></tr>
-              <tr><td className="muted">Amount</td><td className="money mono">{'₹'}12,500</td></tr>
-              <tr><td className="muted">Method</td><td className="money mono">{method === 'card' ? 'CARD ****4242' : 'UPI'}</td></tr>
-              <tr><td className="muted">UTR</td><td className="money mono">RIPPLE{Date.now().toString(36).toUpperCase().slice(0, 8)}</td></tr>
+              <tr><td className="muted">Status</td><td className="money"><span style={{ color: 'var(--in)', fontWeight: 600 }}>SETTLED</span></td></tr>
+              <tr><td className="muted">Supplier</td><td className="money">{supplier?.name}</td></tr>
+              <tr><td className="muted">Amount</td><td className="money mono">{'₹'}{amount}</td></tr>
+              <tr><td className="muted">Method</td><td className="money mono">{method === 'card' ? 'CARD' : `UPI ${supplierUpi}`}</td></tr>
+              <tr><td className="muted">Reference</td><td className="money mono">{transactionRef}</td></tr>
               <tr><td className="muted">Integrity</td><td className="money mono">{guard.finance.checks_passed}/{guard.finance.checks.length} passed</td></tr>
             </tbody>
           </table>
